@@ -26,8 +26,12 @@ jobs:
             *swisstransfer.com/dl/*)
               LINK=$(echo "$URL" | sed -E 's#.*/dl/([0-9a-fA-F-]+).*#\1#')
               UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-              CODE=$(curl -sSL -A "$UA" -H "Referer: https://www.swisstransfer.com/" -H "Origin: https://www.swisstransfer.com" -H "Accept: application/json" -w '%{http_code}' "https://swisstransfer.infomaniak.com/api/links/$LINK" -o meta.json)
-              echo "metadata HTTP $CODE"; head -c 800 meta.json; echo
+              CODE=000
+              for API in "https://swisstransfer.infomaniak.com/api/v1/links/$LINK" "https://swisstransfer.infomaniak.com/api/links/$LINK/details" "https://swisstransfer.infomaniak.com/api/v2/links/$LINK" "https://www.swisstransfer.com/api/v1/links/$LINK" "https://www.swisstransfer.com/api/links/$LINK"; do
+                CODE=$(curl -sSL -A "$UA" -H "Referer: https://www.swisstransfer.com/" -H "Origin: https://www.swisstransfer.com" -H "Accept: application/json" -w '%{http_code}' "$API" -o meta.json)
+                echo "TRY $API -> HTTP $CODE: $(head -c 300 meta.json)"
+                [ "$CODE" = "200" ] && break
+              done
               [ "$CODE" = "200" ] || exit 1
               HOST=$(jq -r '.data.downloadHost // empty' meta.json)
               NFILES=$(jq -r '.data.container.files | length' meta.json)

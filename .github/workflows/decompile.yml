@@ -9,6 +9,10 @@ on:
       target_repo:
         description: "Target repo, e.g. eab71334-web/my-project"
         required: true
+      target_branch:
+        description: "Branch to push to in the target repo"
+        required: false
+        default: "main"
 
 jobs:
   decompile:
@@ -18,8 +22,21 @@ jobs:
         run: |
           mkdir -p work && cd work
           URL="${{ github.event.inputs.exe_url }}"
-          NAME=$(basename "${URL%%\?*}")
-          curl -L --fail -o "$NAME" "$URL"
+          case "$URL" in
+            *swisstransfer.com/dl/*)
+              LINK=$(echo "$URL" | sed -E 's#.*/dl/([0-9a-fA-F-]+).*#\1#')
+              curl -sSL --fail "https://www.swisstransfer.com/api/links/$LINK" -o meta.json
+              head -c 600 meta.json; echo
+              HOST=$(jq -r '.data.downloadHost // empty' meta.json)
+              NFILES=$(jq -r '.data.container.files | length' meta.json)
+              if [ "$NFILES" = "1" ]; then NAME=$(jq -r '.data.container.files[0].fileName' meta.json); else NAME="swisstransfer.zip"; fi
+              curl -L --fail -o "$NAME" "https://$HOST/api/download/$LINK"
+              ;;
+            *)
+              NAME=$(basename "${URL%%\?*}")
+              curl -L --fail -o "$NAME" "$URL"
+              ;;
+          esac
           ls -lh "$NAME"
           TARGET_PATH="$GITHUB_WORKSPACE/work/$NAME"
           case "$NAME" in
@@ -64,6 +81,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.TARGET_TOKEN }}
           TARGET: ${{ github.event.inputs.target_repo }}
+          BRANCH: ${{ github.event.inputs.target_branch }}
         run: |
           cd out
           git init -b main
@@ -72,4 +90,4 @@ jobs:
           git add -A
           git commit -m "Recovered project"
           git remote add origin "https://x-access-token:${TOKEN}@github.com/${TARGET}.git"
-          git push -f origin main
+          git push -f origin "main:${BRANCH}"

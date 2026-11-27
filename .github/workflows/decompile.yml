@@ -93,6 +93,11 @@ jobs:
           git init -b main
           git config user.name "gdre-bot"
           git config user.email "gdre-bot@users.noreply.github.com"
+          git lfs install --local
+          find . -type f -size +90M -not -path './.git/*' -print0 | while IFS= read -r -d '' f; do
+            echo "LFS tracking: $f"
+            git lfs track -- "${f#./}"
+          done
           git add -A
           git commit -m "Recovered project"
           git remote add origin "https://x-access-token:${TOKEN}@github.com/${TARGET}.git"

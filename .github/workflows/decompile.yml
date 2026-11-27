@@ -17,8 +17,11 @@ jobs:
       - name: Download game file
         run: |
           mkdir -p work && cd work
-          curl -L --fail -o game.bin "${{ github.event.inputs.exe_url }}"
-          ls -lh game.bin
+          URL="${{ github.event.inputs.exe_url }}"
+          NAME=$(basename "${URL%%\?*}")
+          curl -L --fail -o "$NAME" "$URL"
+          echo "GAME_FILE=$GITHUB_WORKSPACE/work/$NAME" >> "$GITHUB_ENV"
+          ls -lh "$NAME"
 
       - name: Download GDRE Tools (latest release)
         env:
@@ -34,8 +37,8 @@ jobs:
         run: |
           cd gdre
           BIN=$(ls | grep -E '^gdre_tools' | grep -v '\.pck$' | head -n1)
-          ./$BIN --headless --recover="$GITHUB_WORKSPACE/work/game.bin" --output-dir="$GITHUB_WORKSPACE/out" || \
-          ./$BIN --headless --recover="$GITHUB_WORKSPACE/work/game.bin"
+          ./$BIN --headless --recover="$GAME_FILE" --output-dir="$GITHUB_WORKSPACE/out" || \
+          ./$BIN --headless --recover="$GAME_FILE"
           ls -la "$GITHUB_WORKSPACE/out" || true
 
       - name: Push to target repo

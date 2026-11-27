@@ -20,8 +20,27 @@ jobs:
           URL="${{ github.event.inputs.exe_url }}"
           NAME=$(basename "${URL%%\?*}")
           curl -L --fail -o "$NAME" "$URL"
-          echo "GAME_FILE=$GITHUB_WORKSPACE/work/$NAME" >> "$GITHUB_ENV"
           ls -lh "$NAME"
+          TARGET_PATH="$GITHUB_WORKSPACE/work/$NAME"
+          case "$NAME" in
+            *.zip)
+              mkdir -p unz && unzip -q -o "$NAME" -d unz
+              FOUND=$(find unz -type f \( -iname '*.apk' -o -iname '*.pck' -o -iname '*.exe' -o -iname '*.aab' \) | head -n1)
+              if [ -n "$FOUND" ]; then
+                TARGET_PATH="$GITHUB_WORKSPACE/work/$FOUND"
+              else
+                # no game file inside: treat extracted folder as the input directory
+                TOP=$(find unz -mindepth 1 -maxdepth 1)
+                if [ "$(echo "$TOP" | wc -l)" = "1" ] && [ -d "$TOP" ]; then
+                  TARGET_PATH="$GITHUB_WORKSPACE/work/$TOP"
+                else
+                  TARGET_PATH="$GITHUB_WORKSPACE/work/unz"
+                fi
+              fi
+              ;;
+          esac
+          echo "Using: $TARGET_PATH"
+          echo "GAME_FILE=$TARGET_PATH" >> "$GITHUB_ENV"
 
       - name: Download GDRE Tools (latest release)
         env:

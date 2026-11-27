@@ -25,12 +25,14 @@ jobs:
           case "$URL" in
             *swisstransfer.com/dl/*)
               LINK=$(echo "$URL" | sed -E 's#.*/dl/([0-9a-fA-F-]+).*#\1#')
-              curl -sSL --fail "https://www.swisstransfer.com/api/links/$LINK" -o meta.json
-              head -c 600 meta.json; echo
+              UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+              CODE=$(curl -sSL -A "$UA" -H "Referer: https://www.swisstransfer.com/" -H "Origin: https://www.swisstransfer.com" -H "Accept: application/json" -w '%{http_code}' "https://swisstransfer.com/api/links/$LINK" -o meta.json)
+              echo "metadata HTTP $CODE"; head -c 800 meta.json; echo
+              [ "$CODE" = "200" ] || exit 1
               HOST=$(jq -r '.data.downloadHost // empty' meta.json)
               NFILES=$(jq -r '.data.container.files | length' meta.json)
               if [ "$NFILES" = "1" ]; then NAME=$(jq -r '.data.container.files[0].fileName' meta.json); else NAME="swisstransfer.zip"; fi
-              curl -L --fail -o "$NAME" "https://$HOST/api/download/$LINK"
+              curl -L --fail -A "$UA" -H "Referer: https://www.swisstransfer.com/" -o "$NAME" "https://$HOST/api/download/$LINK"
               ;;
             *)
               NAME=$(basename "${URL%%\?*}")

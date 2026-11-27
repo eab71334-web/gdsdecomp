@@ -1,0 +1,53 @@
+name: Decompile Godot game
+
+on:
+  workflow_dispatch:
+    inputs:
+      exe_url:
+        description: "Direct download link of the game exe/pck/apk"
+        required: true
+      target_repo:
+        description: "Target repo, e.g. eab71334-web/my-project"
+        required: true
+
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download game file
+        run: |
+          mkdir -p work && cd work
+          curl -L --fail -o game.bin "${{ github.event.inputs.exe_url }}"
+          ls -lh game.bin
+
+      - name: Download GDRE Tools (latest release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p gdre && cd gdre
+          gh release download --repo GDRETools/gdsdecomp --pattern '*linux*' --clobber
+          unzip -o *.zip
+          chmod +x gdre_tools* || true
+          ls -la
+
+      - name: Recover project
+        run: |
+          cd gdre
+          BIN=$(ls | grep -E '^gdre_tools' | grep -v '\.pck$' | head -n1)
+          ./$BIN --headless --recover="$GITHUB_WORKSPACE/work/game.bin" --output-dir="$GITHUB_WORKSPACE/out" || \
+          ./$BIN --headless --recover="$GITHUB_WORKSPACE/work/game.bin"
+          ls -la "$GITHUB_WORKSPACE/out" || true
+
+      - name: Push to target repo
+        env:
+          TOKEN: ${{ secrets.TARGET_TOKEN }}
+          TARGET: ${{ github.event.inputs.target_repo }}
+        run: |
+          cd out
+          git init -b main
+          git config user.name "gdre-bot"
+          git config user.email "gdre-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Recovered project"
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${TARGET}.git"
+          git push -f origin main
